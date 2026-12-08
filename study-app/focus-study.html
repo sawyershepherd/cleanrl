@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Study</title>
+<style>
+  :root {
+    --bg: #121212; --surface: #191919; --surface-2: #222; --border: #2e2e2e;
+    --text: #efefef; --text-2: #9c9c9c; --accent: #338ced; --accent-2: #1757ac;
+    --break: #3fae7a; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  nav button { background: none; border: none; color: var(--text-2); font-size: 15px; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+  nav button.active, nav button:hover { color: var(--text); background: var(--surface-2); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px; }
+  section { display: none; } section.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  .row > * { flex: 1; min-width: 160px; }
+  label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 6px; }
+  input, select, textarea { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font: inherit; }
+  textarea { resize: vertical; min-height: 60px; }
+  .btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .muted { color: var(--text-2); }
+  .small { font-size: 13px; }
+
+  /* Timer */
+  .timer-wrap { text-align: center; padding: 28px 20px; }
+  .phase { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+  .phase.focus { color: var(--accent); } .phase.break { color: var(--break); }
+  .clock { font-size: 96px; font-weight: 300; font-variant-numeric: tabular-nums; margin: 8px 0; line-height: 1; }
+  .progress { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; max-width: 420px; margin: 12px auto 20px; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .5s linear; }
+  .progress.break > div { background: var(--break); }
+  .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .tip { margin-top: 22px; padding: 14px 16px; background: var(--surface-2); border-radius: 10px; text-align: left; font-size: 14px; line-height: 1.5; }
+  .tip b { color: var(--accent); }
+  .reco { border-left: 3px solid var(--accent); }
+  .dots { margin-top: 10px; color: var(--text-2); font-size: 14px; letter-spacing: 4px; }
+
+  /* Learn */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .method { cursor: pointer; transition: border-color .15s; margin: 0; }
+  .method:hover { border-color: var(--accent); }
+  .method h3 { margin: 0 0 6px; font-size: 16px; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); margin-right: 4px; }
+  .detail h2 { margin-top: 0; }
+  .detail ol { line-height: 1.7; padding-left: 20px; }
+
+  /* Stats */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .tile .label { font-size: 13px; color: var(--text-2); }
+  .tile .value { font-size: 32px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .chart { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 180px; border-bottom: 1px solid var(--border); padding: 0 4px; }
+  .bar-col { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default; }
+  .bar { width: 60%; max-width: 48px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 0; }
+  .bar-col:hover .bar { filter: brightness(1.2); }
+  .xlabels { display: flex; gap: 2px; padding: 6px 4px 0; }
+  .xlabels span { flex: 1; text-align: center; font-size: 12px; color: var(--text-2); }
+  .tooltip { position: absolute; pointer-events: none; background: #2a2a2a; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; white-space: nowrap; display: none; transform: translate(-50%, -110%); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-2); font-weight: 500; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: min(440px, 92vw); }
+  .stars { display: flex; gap: 8px; margin: 10px 0 16px; }
+  .stars button { flex: 1; padding: 10px 0; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; cursor: pointer; font: inherit; }
+  .stars button.sel { background: var(--accent); border-color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Focus Study</h1>
+  <nav>
+    <button data-tab="focus" class="active">Focus</button>
+    <button data-tab="learn">Learn</button>
+    <button data-tab="stats">Stats</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+  <!-- FOCUS -->
+  <section id="focus" class="active">
+    <div class="card reco" id="recoCard"></div>
+    <div class="card" id="setupCard">
+      <div class="row">
+        <div><label for="task">What are you working on?</label><input id="task" placeholder="e.g. Bio ch. 7, problem set 3"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div><label for="timerMethod">Timer method</label><select id="timerMethod"></select></div>
+        <div><label for="technique">Study technique (optional)</label><select id="technique"></select></div>
+      </div>
+      <p class="small muted" id="methodBlurb" style="margin:12px 0 0"></p>
+    </div>
+    <div class="card timer-wrap">
+      <div class="phase" id="phase">Ready</div>
+      <div class="clock" id="clock">25:00</div>
+      <div class="progress" id="progress"><div></div></div>
+      <div class="controls">
+        <button class="btn" id="startBtn">Start focus</button>
+        <button class="btn ghost" id="pauseBtn" disabled>Pause</button>
+        <button class="btn ghost" id="stopBtn" disabled>End session</button>
+        <button class="btn ghost" id="skipBtn" style="display:none">Skip break</button>
+      </div>
+      <div class="dots" id="dots"></div>
+      <div class="tip" id="tip" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- LEARN -->
+  <section id="learn">
+    <div class="card detail" id="detail" style="display:none"></div>
+    <h2 style="margin:0 0 6px">Study techniques</h2>
+    <p class="muted small" style="margin:0 0 14px">How to study: methods that research backs for learning that lasts.</p>
+    <div class="grid" id="techGrid"></div>
+    <h2 style="margin:28px 0 6px">Timer methods</h2>
+    <p class="muted small" style="margin:0 0 14px">How to pace your work: different ways to structure focus and rest.</p>
+    <div class="grid" id="timerGrid"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="stats">
+    <div class="tiles" id="tiles"></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <h3 style="margin:0 0 14px">Focus minutes, last 14 days</h3>
+        <button class="btn ghost small" id="tableToggle" style="padding:4px 10px">Show table</button>
+      </div>
+      <div id="chartWrap"></div>
+    </div>
+    <div class="card" id="insights"></div>
+    <div class="card">
+      <h3 style="margin-top:0">Recent sessions</h3>
+      <div id="history"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings">
+    <div class="card">
+      <h3 style="margin-top:0">Custom timer</h3>
+      <div class="row">
+        <div><label for="cFocus">Focus (min)</label><input type="number" id="cFocus" min="1" max="240"></div>
+        <div><label for="cBreak">Break (min)</label><input type="number" id="cBreak" min="1" max="60"></div>
+      </div>
+      <h3>Goals and alerts</h3>
+      <div class="row">
+        <div><label for="dailyGoal">Daily focus goal (min)</label><input type="number" id="dailyGoal" min="10" max="720"></div>
+        <div><label for="sound">Sound at end of timer</label><select id="sound"><option value="1">On</option><option value="0">Off</option></select></div>
+        <div><label for="autoBreak">Start breaks automatically</label><select id="autoBreak"><option value="1">Yes</option><option value="0">No</option></select></div>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <div style="flex:0"><button class="btn" id="saveSettings">Save</button></div>
+        <div style="flex:0"><button class="btn ghost" id="notifyBtn" style="white-space:nowrap">Enable desktop notifications</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Your data</h3>
+      <p class="small muted">Everything is stored in this browser on your computer. Nothing is sent anywhere. Export a backup now and then.</p>
+      <div class="controls" style="justify-content:flex-start">
+        <button class="btn ghost" id="exportBtn">Export JSON</button>
+        <label class="btn ghost" style="margin:0;color:var(--text)">Import JSON<input type="file" id="importFile" accept=".json" style="display:none"></label>
+        <button class="btn ghost" id="clearBtn" style="color:#ff8a80">Delete all data</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Rating modal -->
+<div class="modal-bg" id="rateModal">
+  <div class="modal">
+    <h3 style="margin-top:0">Nice work: <span id="rateMins"></span> min focused</h3>
+    <label>How focused were you? (1 = scattered, 5 = locked in)</label>
+    <div class="stars" id="stars"></div>
+    <label for="rateNote">Note (optional): what helped or got in the way?</label>
+    <textarea id="rateNote"></textarea>
+    <div class="controls" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn" id="rateSave" disabled>Save and take a break</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Content ---------- */
+const TIMERS = {
+  pomodoro: { name: 'Pomodoro', focus: 25, brk: 5, longBrk: 15, longEvery: 4,
+    blurb: '25 minutes of focus, then a 5 minute break. Every 4th break is 15 minutes.',
+    best: 'Getting started, tasks you put off, short attention days',
+    steps: ['Choose one task and remove distractions (phone in another room).', 'Work for 25 minutes. If a stray thought comes up, write it down and go back to work.', 'Take a 5 minute break away from the screen.', 'After 4 rounds, take a longer 15 to 30 minute break.'] },
+  fiftytwo: { name: '52 / 17', focus: 52, brk: 17,
+    blurb: '52 minutes of focus, then a 17 minute break. Longer blocks for steady work.',
+    best: 'Writing, reading, problem sets',
+    steps: ['Commit to one task for 52 minutes.', 'Take a real 17 minute break: walk, stretch, get water. No scrolling.', 'Repeat. Fewer switches leave more time in deep focus.'] },
+  deep: { name: 'Deep Work 90', focus: 90, brk: 20,
+    blurb: '90 minute deep work block, roughly matching your body\'s natural energy cycle.',
+    best: 'Hard thinking: projects, coding, studying for exams',
+    steps: ['Schedule it for when your energy is highest.', 'Set one clear outcome for the block.', 'Work for 90 minutes without checking messages.', 'Rest for 20 minutes. Do at most 2 to 3 of these blocks a day.'] },
+  flow: { name: 'Flowtime', flow: true,
+    blurb: 'Count up with no fixed end. Stop when your focus fades. Your break is 1/5 of the time you worked.',
+    best: 'Building self awareness, creative work, getting into flow',
+    steps: ['Start the timer and work until you notice your focus drop.', 'Stop and see how long you lasted.', 'Take a break of about 1/5 of that time (minimum 5 minutes).', 'Over time, Stats will show your natural focus length.'] },
+  custom: { name: 'Custom', focus: 30, brk: 5,
+    blurb: 'Your own intervals. Change them in Settings.',
+    best: 'Once you know what works for you',
+    steps: ['Set your focus and break lengths in Settings.', 'Use Stats to see which lengths get your best focus ratings.'] }
+};
+
+const TECHNIQUES = {
+  none: { name: 'None / just working' },
+  recall: { name: 'Active Recall', tags: ['memory', 'exams'],
+    summary: 'Pull information out of your memory instead of rereading it.',
+    why: 'Each time you retrieve something, the memory gets stronger. Rereading feels productive but mostly builds familiarity, not recall.',
+    steps: ['Read or review a section once.', 'Close the book and write or say everything you remember.', 'Check what you missed and focus on those gaps.', 'Turn headings into questions and quiz yourself later.'],
+    tips: ['Close your notes. What are the 3 key ideas from what you just covered?', 'Write a question for each heading, then answer it from memory.', 'If you can\'t recall it, look it up, then try again in 10 minutes.'] },
+  spaced: { name: 'Spaced Repetition', tags: ['memory', 'long term'],
+    summary: 'Review material over increasing gaps: 1 day, 3 days, a week, two weeks.',
+    why: 'Reviewing just before you would forget makes memories last much longer than cramming does.',
+    steps: ['Make flashcards or questions for the material.', 'Review them the next day, then after 3 days, then after a week.', 'Cards you get wrong go back to short gaps.', 'Use a Leitner box or an app like Anki to schedule reviews.'],
+    tips: ['Start with cards that are due. New material comes after reviews.', 'Got one wrong? Move it back to the "tomorrow" pile.', 'Keep cards small: one fact or idea per card.'] },
+  feynman: { name: 'Feynman Technique', tags: ['understanding'],
+    summary: 'Explain the concept in plain words, as if teaching a 12 year old.',
+    why: 'Explaining shows you where your understanding has gaps. If you can\'t say it simply, you don\'t fully understand it yet.',
+    steps: ['Write the concept\'s name at the top of a page.', 'Explain it in simple language, with examples.', 'Mark where you got stuck or used jargon. Go back to the source.', 'Simplify again and use an analogy.'],
+    tips: ['Could a 12 year old follow your explanation? Cut the jargon.', 'Where did you hesitate? That\'s the part to restudy.', 'Come up with an analogy from everyday life.'] },
+  interleave: { name: 'Interleaving', tags: ['problem solving', 'math'],
+    summary: 'Mix different problem types or topics in one session instead of doing them in blocks.',
+    why: 'Mixing makes you work out which method to use for each problem. That is the skill exams actually test.',
+    steps: ['Gather problems from 2 to 3 related topics.', 'Shuffle them.', 'For each one, first name which approach it needs, then solve it.', 'It feels harder than doing them in blocks. That difficulty is what helps.'],
+    tips: ['Before solving, say which type of problem this is.', 'Switch topics every few problems.', 'Struggling more than usual is expected. It means it\'s working.'] },
+  blurting: { name: 'Blurting', tags: ['memory', 'quick'],
+    summary: 'Write down everything you know about a topic on a blank page, then check against your notes.',
+    why: 'A fast form of active recall that shows exactly what you don\'t know yet.',
+    steps: ['Study a topic for a short while.', 'On a blank page, write everything you remember, with no notes.', 'Compare with the source and add what you missed in a different color.', 'Do it again tomorrow and focus on the colored parts.'],
+    tips: ['Blank page, no notes. Write everything you remember for 5 minutes.', 'Fill in the gaps in a different color.'] },
+  sq3r: { name: 'SQ3R Reading', tags: ['reading', 'textbooks'],
+    summary: 'Survey, Question, Read, Recite, Review: a structured way to read textbooks.',
+    why: 'Turns passive reading into active reading with a purpose, so more of it stays with you.',
+    steps: ['Survey: skim the headings, figures and summary.', 'Question: turn each heading into a question.', 'Read: read to answer those questions.', 'Recite: answer them aloud from memory.', 'Review: go over everything again at the end.'],
+    tips: ['Skim first: headings, bold terms, figures, summary.', 'Turn the next heading into a question before you read it.', 'At the end of each section, answer its question aloud.'] },
+  elaboration: { name: 'Elaboration', tags: ['understanding'],
+    summary: 'Ask "how" and "why" and connect new ideas to what you already know.',
+    why: 'The more connections a memory has, the easier it is to find again.',
+    steps: ['For each fact, ask why it is true and how it works.', 'Link it to something you already know.', 'Compare it with related ideas: how are they similar or different?'],
+    tips: ['Why is this true? How does it connect to last week\'s material?', 'Compare two related ideas: what\'s the key difference?'] },
+  dual: { name: 'Dual Coding', tags: ['visual', 'understanding'],
+    summary: 'Combine words with visuals: diagrams, timelines, mind maps.',
+    why: 'Words and images are stored in different ways. Having both gives you two routes back to the memory.',
+    steps: ['Read a section.', 'Redraw the idea as a diagram, flowchart or timeline.', 'Explain your drawing out loud.', 'Later, redraw it from memory.'],
+    tips: ['Turn this section into a diagram or flowchart.', 'Redraw it from memory and compare with the original.'] }
+};
+
+/* ---------- Storage ---------- */
+const KEY = 'focusStudy.v1';
+const defaults = { settings: { cFocus: 30, cBreak: 5, dailyGoal: 120, sound: 1, autoBreak: 1 }, log: [], last: { timer: 'pomodoro', technique: 'none' } };
+let db = load();
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); return d ? { ...defaults, ...d, settings: { ...defaults.settings, ...d.settings } } : structuredClone(defaults); } catch { return structuredClone(defaults); } }
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+/* ---------- Helpers ---------- */
+const $ = id => document.getElementById(id);
+const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(ss).padStart(2, '0'); };
+const dayKey = d => { d = new Date(d); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function timerCfg(id) { const t = TIMERS[id]; return id === 'custom' ? { ...t, focus: +db.settings.cFocus, brk: +db.settings.cBreak } : t; }
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(id) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === id));
+  if (id === 'stats') renderStats();
+  if (id === 'focus') renderReco();
+}
+
+/* ---------- Setup selects ---------- */
+$('timerMethod').innerHTML = Object.entries(TIMERS).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+$('technique').innerHTML = Object.entries(TECHNIQUES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+$('timerMethod').value = db.last.timer; $('technique').value = db.last.technique;
+$('timerMethod').onchange = $('technique').onchange = () => { db.last = { timer: $('timerMethod').value, technique: $('technique').value }; save(); if (state.phase === 'idle') resetDisplay(); };
+
+/* ---------- Timer state ---------- */
+const state = { phase: 'idle', running: false, endAt: 0, remaining: 0, total: 0, elapsed: 0, startedAt: 0, cycles: 0, pendingMins: 0, tipIdx: 0 };
+let tick = null;
+
+function resetDisplay() {
+  const t = timerCfg($('timerMethod').value);
+  $('methodBlurb').textContent = t.blurb;
+  $('phase').textContent = 'Ready'; $('phase').className = 'phase';
+  $('clock').textContent = t.flow ? '0:00' : fmt(t.focus * 60000);
+  setProgress(0, false);
+  $('startBtn').textContent = 'Start focus'; $('startBtn').disabled = false;
+  $('pauseBtn').disabled = true; $('stopBtn').disabled = true; $('skipBtn').style.display = 'none';
+  $('pauseBtn').textContent = 'Pause';
+  $('tip').style.display = 'none';
+  renderDots();
+  document.title = 'Focus Study';
+}
+function setProgress(frac, isBreak) { $('progress').classList.toggle('break', isBreak); $('progress').firstElementChild.style.width = (frac * 100) + '%'; }
+function renderDots() { const t = TIMERS[$('timerMethod').value]; const n = t.longEvery || 4; $('dots').textContent = state.cycles ? 'Rounds this sitting: ' + state.cycles + (t.longEvery ? '  (' + (state.cycles % n || n) + '/' + n + ' to long break)' : '') : ''; }
+
+function startFocus() {
+  const t = timerCfg($('timerMethod').value);
+  state.phase = 'focus'; state.running = true; state.startedAt = Date.now(); state.elapsed = 0;
+  if (t.flow) { state.total = 0; } else { state.total = t.focus * 60000; state.endAt = Date.now() + state.total; }
+  $('phase').textContent = 'Focus'; $('phase').className = 'phase focus';
+  $('startBtn').disabled = true; $('pauseBtn').disabled = false; $('stopBtn').disabled = false;
+  $('stopBtn').textContent = t.flow ? 'Done, take a break' : 'End session';
+  $('timerMethod').disabled = $('technique').disabled = true;
+  showTip();
+  loop();
+}
+function startBreak(mins) {
+  state.phase = 'break'; state.running = true; state.total = mins * 60000; state.endAt = Date.now() + state.total;
+  $('phase').textContent = mins >= 15 ? 'Long break' : 'Break'; $('phase').className = 'phase break';
+  $('startBtn').disabled = true; $('pauseBtn').disabled = false; $('stopBtn').disabled = true; $('skipBtn').style.display = '';
+  $('tip').style.display = ''; $('tip').innerHTML = '<b>Break.</b> Stand up, get water, look at something far away. Try not to check your phone: it keeps your brain busy and the break won\'t refresh you.';
+  loop();
+}
+function loop() { clearInterval(tick); tick = setInterval(update, 250); update(); }
+function update() {
+  if (!state.running) return;
+  const now = Date.now();
+  if (state.phase === 'focus' && timerCfg($('timerMethod').value).flow) {
+    const el = state.elapsed + (now - state.startedAt);
+    $('clock').textContent = fmt(el); document.title = fmt(el) + ' · Flow';
+    setProgress(Math.min(1, el / (90 * 60000)), false);
+    return;
+  }
+  const left = state.endAt - now;
+  $('clock').textContent = fmt(left);
+  document.title = fmt(left) + (state.phase === 'focus' ? ' · Focus' : ' · Break');
+  setProgress(1 - left / state.total, state.phase === 'break');
+  if (left <= 0) phaseDone();
+}
+function phaseDone() {
+  clearInterval(tick); state.running = false;
+  chime(); notify(state.phase === 'focus' ? 'Focus session complete. Time for a break.' : 'Break over. Ready to focus?');
+  if (state.phase === 'focus') endFocus(state.total);
+  else { state.phase = 'idle'; $('timerMethod').disabled = $('technique').disabled = false; resetDisplay(); $('phase').textContent = 'Break over, ready when you are'; }
+}
+function focusElapsed() { const t = timerCfg($('timerMethod').value); return t.flow ? state.elapsed + (state.running ? Date.now() - state.startedAt : 0) : state.total - (state.running ? state.endAt - Date.now() : state.remaining); }
+function endFocus(ms) {
+  clearInterval(tick); state.running = false;
+  const mins = Math.round(ms / 60000);
+  if (mins < 1) { state.phase = 'idle'; $('timerMethod').disabled = $('technique').disabled = false; resetDisplay(); return; }
+  state.pendingMins = mins; state.cycles++;
+  openRating(mins);
+}
+function togglePause() {
+  const flow = timerCfg($('timerMethod').value).flow && state.phase === 'focus';
+  if (state.running) {
+    state.running = false; clearInterval(tick);
+    if (flow) state.elapsed += Date.now() - state.startedAt; else state.remaining = state.endAt - Date.now();
+    $('pauseBtn').textContent = 'Resume'; $('phase').textContent += ' (paused)';
+  } else {
+    state.running = true;
+    if (flow) state.startedAt = Date.now(); else state.endAt = Date.now() + state.remaining;
+    $('pauseBtn').textContent = 'Pause'; $('phase').textContent = $('phase').textContent.replace(' (paused)', '');
+    loop();
+  }
+}
+function showTip() {
+  const tech = TECHNIQUES[$('technique').value];
+  if (!tech.tips) { $('tip').style.display = 'none'; return; }
+  $('tip').style.display = '';
+  $('tip').innerHTML = `<b>${esc(tech.name)}:</b> ${esc(tech.tips[state.tipIdx++ % tech.tips.length])} <a href="#" id="nextTip" style="color:var(--text-2);margin-left:6px">next tip</a>`;
+  $('nextTip').onclick = e => { e.preventDefault(); showTip(); };
+}
+
+$('startBtn').onclick = startFocus;
+$('pauseBtn').onclick = togglePause;
+$('stopBtn').onclick = () => { if (state.phase === 'focus') endFocus(focusElapsed()); };
+$('skipBtn').onclick = () => { clearInterval(tick); state.running = false; state.phase = 'idle'; $('timerMethod').disabled = $('technique').disabled = false; resetDisplay(); };
+
+/* ---------- Rating ---------- */
+let rating = 0;
+$('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button data-n="${n}">${n}</button>`).join('');
+$('stars').onclick = e => { const n = +e.target.dataset.n; if (!n) return; rating = n; [...$('stars').children].forEach(b => b.classList.toggle('sel', +b.dataset.n === n)); $('rateSave').disabled = false; };
+function openRating(mins) { rating = 0; $('rateMins').textContent = mins; $('rateNote').value = ''; [...$('stars').children].forEach(b => b.classList.remove('sel')); $('rateSave').disabled = true; $('rateModal').classList.add('open'); }
+$('rateSave').onclick = () => {
+  const timer = $('timerMethod').value, t = timerCfg(timer);
+  db.log.push({ at: new Date().toISOString(), task: $('task').value.trim(), timer, technique: $('technique').value, mins: state.pendingMins, rating, note: $('rateNote').value.trim() });
+  save(); renderReco();
+  $('rateModal').classList.remove('open');
+  let brk = t.flow ? Math.max(5, Math.round(state.pendingMins / 5)) : (t.longEvery && state.cycles % t.longEvery === 0 ? t.longBrk : t.brk);
+  if (+db.settings.autoBreak) startBreak(brk);
+  else { state.phase = 'idle'; resetDisplay(); $('timerMethod').disabled = $('technique').disabled = false; $('startBtn').textContent = 'Start ' + brk + ' min break'; $('startBtn').onclick = () => { $('startBtn').onclick = startFocus; startBreak(brk); }; }
+};
+
+/* ---------- Sound and notifications ---------- */
+function chime() {
+  if (!+db.settings.sound) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25, 0.5].forEach((d, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = [660, 880, 990][i]; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.0001, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + d + 0.6); o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.65); });
+  } catch {}
+}
+function notify(msg) { if ('Notification' in window && Notification.permission === 'granted') new Notification('Focus Study', { body: msg }); }
+$('notifyBtn').onclick = () => { if ('Notification' in window) Notification.requestPermission().then(p => $('notifyBtn').textContent = p === 'granted' ? 'Notifications on ✓' : 'Notifications blocked'); };
+
+/* ---------- Personal recommendations ---------- */
+function avgBy(field, minN = 2) {
+  const g = {};
+  db.log.forEach(s => { const k = typeof field === 'function' ? field(s) : s[field]; (g[k] ||= []).push(s); });
+  return Object.entries(g).filter(([, a]) => a.length >= minN).map(([k, a]) => ({ k, n: a.length, avg: a.reduce((x, s) => x + s.rating, 0) / a.length, mins: a.reduce((x, s) => x + s.mins, 0) })).sort((a, b) => b.avg - a.avg);
+}
+const partOfDay = s => { const h = new Date(s.at).getHours(); return h < 5 ? 'late night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'late night'; };
+function insightsList() {
+  const out = [];
+  const t = avgBy('timer'), q = avgBy(s => s.technique), p = avgBy(partOfDay, 3);
+  if (t.length >= 1) out.push(`Your highest-rated timer is <b>${TIMERS[t[0].k].name}</b> (avg focus ${t[0].avg.toFixed(1)}/5 over ${t[0].n} sessions).`);
+  const qq = q.filter(x => x.k !== 'none');
+  if (qq.length) out.push(`You focus best when using <b>${TECHNIQUES[qq[0].k].name}</b> (avg ${qq[0].avg.toFixed(1)}/5).`);
+  if (p.length >= 2) out.push(`You focus best in the <b>${p[0].k}</b> (${p[0].avg.toFixed(1)}/5) and least in the ${p[p.length - 1].k} (${p[p.length - 1].avg.toFixed(1)}/5).`);
+  const flows = db.log.filter(s => s.timer === 'flow');
+  if (flows.length >= 3) { const m = flows.map(s => s.mins).sort((a, b) => a - b)[Math.floor(flows.length / 2)]; out.push(`In Flowtime your typical focus stretch is <b>${m} min</b>. Consider setting your Custom timer to about that.`); }
+  const good = db.log.filter(s => s.rating >= 4), bad = db.log.filter(s => s.rating <= 2);
+  if (good.length >= 3 && bad.length >= 3) { const a = x => Math.round(x.reduce((y, s) => y + s.mins, 0) / x.length); out.push(`Your well-focused sessions average <b>${a(good)} min</b>; your scattered ones average ${a(bad)} min.`); }
+  return out;
+}
+function renderReco() {
+  const ins = insightsList();
+  const today = db.log.filter(s => dayKey(s.at) === dayKey(Date.now())).reduce((x, s) => x + s.mins, 0);
+  const goal = +db.settings.dailyGoal;
+  let html = `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><b>Today: ${today} / ${goal} min</b><span class="muted small">${today >= goal ? 'Goal reached 🎉' : (goal - today) + ' min to go'}</span></div>`;
+  html += ins.length ? `<p class="small" style="margin:8px 0 0">${ins[0]}</p>` : `<p class="small muted" style="margin:8px 0 0">Rate your sessions and the app will learn which timers, techniques and times of day work best for you. New here? Try <b>Pomodoro + Active Recall</b>.</p>`;
+  $('recoCard').innerHTML = html;
+}
+
+/* ---------- Learn ---------- */
+function card(kind, k, t) { return `<div class="card method" data-kind="${kind}" data-k="${k}"><h3>${t.name}</h3><p class="small muted" style="margin:0 0 8px">${kind === 'tech' ? t.summary : t.blurb}</p>${kind === 'tech' ? t.tags.map(x => `<span class="tag">${x}</span>`).join('') : `<span class="tag">Best for: ${t.best}</span>`}</div>`; }
+$('techGrid').innerHTML = Object.entries(TECHNIQUES).filter(([k]) => k !== 'none').map(([k, t]) => card('tech', k, t)).join('');
+$('timerGrid').innerHTML = Object.entries(TIMERS).map(([k, t]) => card('timer', k, t)).join('');
+document.querySelectorAll('.method').forEach(c => c.onclick = () => openDetail(c.dataset.kind, c.dataset.k));
+function openDetail(kind, k) {
+  const t = kind === 'tech' ? TECHNIQUES[k] : TIMERS[k];
+  $('detail').style.display = '';
+  $('detail').innerHTML = `<h2>${t.name}</h2><p>${kind === 'tech' ? t.summary : t.blurb}</p>${t.why ? `<p class="muted"><b>Why it works:</b> ${t.why}</p>` : `<p class="muted"><b>Best for:</b> ${t.best}</p>`}<h4>How to do it</h4><ol>${t.steps.map(s => `<li>${s}</li>`).join('')}</ol><div class="controls" style="justify-content:flex-start"><button class="btn" id="tryIt">Start a session with this</button><button class="btn ghost" id="closeDetail">Close</button></div>`;
+  $('tryIt').onclick = () => { if (state.phase !== 'idle') { alert('Finish or end your current session first.'); return; } $(kind === 'tech' ? 'technique' : 'timerMethod').value = k; $('timerMethod').onchange(); showTab('focus'); };
+  $('closeDetail').onclick = () => $('detail').style.display = 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- Stats ---------- */
+let showTable = false;
+$('tableToggle').onclick = () => { showTable = !showTable; $('tableToggle').textContent = showTable ? 'Show chart' : 'Show table'; renderStats(); };
+function renderStats() {
+  const byDay = {}; db.log.forEach(s => byDay[dayKey(s.at)] = (byDay[dayKey(s.at)] || 0) + s.mins);
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  let streak = 0; for (let d = new Date(today); ; d.setDate(d.getDate() - 1)) { if (byDay[dayKey(d)]) streak++; else if (dayKey(d) !== dayKey(today)) break; else continue; if (streak > 3650) break; }
+  const week = [...Array(7)].reduce((x, _, i) => { const d = new Date(today); d.setDate(d.getDate() - i); return x + (byDay[dayKey(d)] || 0); }, 0);
+  const rated = db.log.filter(s => s.rating);
+  const tiles = [['Today', (byDay[dayKey(today)] || 0) + ' min'], ['Last 7 days', (week / 60).toFixed(1) + ' h'], ['Day streak', streak], ['Sessions', db.log.length], ['Avg focus', rated.length ? (rated.reduce((x, s) => x + s.rating, 0) / rated.length).toFixed(1) + '/5' : '–']];
+  $('tiles').innerHTML = tiles.map(([l, v]) => `<div class="card tile" style="margin:0"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
+
+  const days = [...Array(14)].map((_, i) => { const d = new Date(today); d.setDate(d.getDate() - 13 + i); return { d, k: dayKey(d), v: byDay[dayKey(d)] || 0 }; });
+  const max = Math.max(60, ...days.map(x => x.v));
+  const lbl = d => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  if (showTable) {
+    $('chartWrap').innerHTML = `<table><tr><th>Day</th><th class="num">Minutes</th></tr>${days.slice().reverse().map(x => `<tr><td>${lbl(x.d)}</td><td class="num">${x.v}</td></tr>`).join('')}</table>`;
+  } else {
+    $('chartWrap').innerHTML = `<div class="chart" id="chart">${days.map(x => `<div class="bar-col" data-tip="${lbl(x.d)}: ${x.v} min" aria-label="${lbl(x.d)}: ${x.v} minutes"><div class="bar" style="height:${x.v / max * 100}%"></div></div>`).join('')}<div class="tooltip" id="tt"></div></div><div class="xlabels">${days.map((x, i) => `<span>${i % 2 === 1 || i === 13 ? x.d.toLocaleDateString(undefined, { weekday: 'narrow' }) + x.d.getDate() : ''}</span>`).join('')}</div>`;
+    const tt = $('tt'), chart = $('chart');
+    chart.querySelectorAll('.bar-col').forEach(c => {
+      c.onmouseenter = () => { tt.textContent = c.dataset.tip; tt.style.display = 'block'; const r = c.getBoundingClientRect(), cr = chart.getBoundingClientRect(), bar = c.firstElementChild.getBoundingClientRect(); tt.style.left = (r.left - cr.left + r.width / 2) + 'px'; tt.style.top = Math.min(bar.top - cr.top, cr.height - 4) + 'px'; };
+      c.onmouseleave = () => tt.style.display = 'none';
+    });
+  }
+
+  const ins = insightsList();
+  const t = avgBy('timer', 1);
+  $('insights').innerHTML = `<h3 style="margin-top:0">What works for you</h3>${ins.length ? '<ul>' + ins.map(i => `<li style="margin-bottom:6px">${i}</li>`).join('') + '</ul>' : '<p class="muted small">Insights appear after a few rated sessions.</p>'}${t.length ? `<table><tr><th>Timer</th><th class="num">Sessions</th><th class="num">Minutes</th><th class="num">Avg focus</th></tr>${t.map(x => `<tr><td>${TIMERS[x.k]?.name || x.k}</td><td class="num">${x.n}</td><td class="num">${x.mins}</td><td class="num">${x.avg.toFixed(1)}</td></tr>`).join('')}</table>` : ''}`;
+
+  const recent = db.log.slice(-15).reverse();
+  $('history').innerHTML = recent.length ? `<table><tr><th>When</th><th>Task</th><th>Timer / technique</th><th class="num">Min</th><th class="num">Focus</th></tr>${recent.map(s => `<tr title="${esc(s.note || '')}"><td>${new Date(s.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td>${esc(s.task || '–')}</td><td class="small">${TIMERS[s.timer]?.name || s.timer}${s.technique !== 'none' ? ' · ' + (TECHNIQUES[s.technique]?.name || '') : ''}</td><td class="num">${s.mins}</td><td class="num">${s.rating}/5</td></tr>`).join('')}</table>` : '<p class="muted small">No sessions yet. Start one from the Focus tab.</p>';
+}
+
+/* ---------- Settings ---------- */
+function loadSettingsForm() { ['cFocus', 'cBreak', 'dailyGoal', 'sound', 'autoBreak'].forEach(k => $(k).value = db.settings[k]); }
+$('saveSettings').onclick = () => { ['cFocus', 'cBreak', 'dailyGoal', 'sound', 'autoBreak'].forEach(k => db.settings[k] = +$(k).value || defaults.settings[k]); save(); if (state.phase === 'idle') resetDisplay(); $('saveSettings').textContent = 'Saved ✓'; setTimeout(() => $('saveSettings').textContent = 'Save', 1200); };
+$('exportBtn').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' })); a.download = 'focus-study-backup-' + dayKey(Date.now()) + '.json'; a.click(); };
+$('importFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!Array.isArray(d.log)) throw 0; db = { ...defaults, ...d, settings: { ...defaults.settings, ...d.settings } }; save(); loadSettingsForm(); renderReco(); alert('Imported ' + db.log.length + ' sessions.'); } catch { alert('That file doesn\'t look like a Focus Study backup.'); } }); };
+$('clearBtn').onclick = () => { if (confirm('Delete all sessions and settings? This can\'t be undone.')) { db = structuredClone(defaults); save(); loadSettingsForm(); renderReco(); resetDisplay(); } };
+
+window.addEventListener('beforeunload', e => { if (state.phase === 'focus') { e.preventDefault(); e.returnValue = ''; } });
+
+loadSettingsForm(); resetDisplay(); renderReco();
+</script>
+</body>
+</html>

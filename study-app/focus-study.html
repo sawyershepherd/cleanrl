@@ -77,6 +77,18 @@
   .stars { display: flex; gap: 8px; margin: 10px 0 16px; }
   .stars button { flex: 1; padding: 10px 0; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; cursor: pointer; font: inherit; }
   .stars button.sel { background: var(--accent); border-color: var(--accent); }
+  .compact-note { display: none; }
+  /* Small window: show only the timer */
+  @media (max-width: 480px), (max-height: 440px) {
+    header, #recoCard, #setupCard, .tip, .dots, #miniBtn { display: none !important; }
+    section { display: none !important; } #focus { display: block !important; }
+    main { padding: 6px; }
+    .timer-wrap { padding: 10px; margin: 0; border: none; background: none; }
+    .clock { font-size: min(24vw, 30vh); }
+    .progress { margin: 8px auto 12px; }
+    .controls .btn { padding: 6px 10px; font-size: 13px; }
+    .compact-note { display: block; font-size: 11px; color: var(--text-2); margin-top: 8px; }
+  }
 </style>
 </head>
 <body>
@@ -113,7 +125,9 @@
         <button class="btn ghost" id="pauseBtn" disabled>Pause</button>
         <button class="btn ghost" id="stopBtn" disabled>End session</button>
         <button class="btn ghost" id="skipBtn" style="display:none">Skip break</button>
+        <button class="btn ghost" id="miniBtn" title="Open a small floating timer">Mini timer ↘</button>
       </div>
+      <div class="compact-note">Enlarge the window to see the full app</div>
       <div class="dots" id="dots"></div>
       <div class="tip" id="tip" style="display:none"></div>
     </div>
@@ -160,6 +174,7 @@
         <div><label for="dailyGoal">Daily focus goal (min)</label><input type="number" id="dailyGoal" min="10" max="720"></div>
         <div><label for="sound">Sound at end of timer</label><select id="sound"><option value="1">On</option><option value="0">Off</option></select></div>
         <div><label for="autoBreak">Start breaks automatically</label><select id="autoBreak"><option value="1">Yes</option><option value="0">No</option></select></div>
+        <div><label for="autoMini">Open mini timer when a session starts</label><select id="autoMini"><option value="1">Yes</option><option value="0">No</option></select></div>
       </div>
       <div class="row" style="margin-top:16px">
         <div style="flex:0"><button class="btn" id="saveSettings">Save</button></div>
@@ -263,7 +278,7 @@ const TECHNIQUES = {
 
 /* ---------- Storage ---------- */
 const KEY = 'focusStudy.v1';
-const defaults = { settings: { cFocus: 30, cBreak: 5, dailyGoal: 120, sound: 1, autoBreak: 1 }, log: [], last: { timer: 'pomodoro', technique: 'none' } };
+const defaults = { settings: { cFocus: 30, cBreak: 5, dailyGoal: 120, sound: 1, autoBreak: 1, autoMini: 1 }, log: [], last: { timer: 'pomodoro', technique: 'none' } };
 let db = load();
 function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); return d ? { ...defaults, ...d, settings: { ...defaults.settings, ...d.settings } } : structuredClone(defaults); } catch { return structuredClone(defaults); } }
 function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -379,7 +394,73 @@ function showTip() {
   $('nextTip').onclick = e => { e.preventDefault(); showTip(); };
 }
 
-$('startBtn').onclick = startFocus;
+$('startBtn').onclick = () => { startFocus(); if (+db.settings.autoMini && !mini) openMini(); };
+$('miniBtn').onclick = () => mini ? closeMini() : openMini();
+
+/* ---------- Mini timer (floating always-on-top window) ---------- */
+let mini = null, miniSync = null;
+const MINI_CSS = `
+  html, body { height: 100%; margin: 0; background: #121212; color: #efefef; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  .m { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; box-sizing: border-box; }
+  .ph { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #9c9c9c; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph.focus { color: #338ced; } .ph.break { color: #3fae7a; }
+  .ck { font-size: min(26vw, 38vh); font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
+  .pg { width: 85%; height: 4px; background: #222; border-radius: 2px; overflow: hidden; }
+  .pg > div { height: 100%; background: #338ced; width: 0; } .pg.break > div { background: #3fae7a; }
+  .bs { display: flex; gap: 6px; margin-top: 4px; }
+  button { background: #222; color: #efefef; border: 1px solid #2e2e2e; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  button.p { background: #338ced; border-color: #338ced; color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(1.15); }`;
+const MINI_HTML = `<div class="m"><div class="ph" id="ph"></div><div class="ck" id="ck"></div><div class="pg" id="pg"><div></div></div>
+  <div class="bs"><button id="mStart" class="p"></button><button id="mPause"></button><button id="mOpen" title="Back to the full app">Open app</button></div></div>`;
+
+async function openMini() {
+  try {
+    if ('documentPictureInPicture' in window) {
+      // Chrome / Edge: a true floating window that stays on top of everything
+      mini = await documentPictureInPicture.requestWindow({ width: 240, height: 150 });
+    } else {
+      // Other browsers: a small regular popup window
+      mini = window.open('', 'focusMini', 'width=260,height=170,resizable=yes');
+      if (!mini) throw new Error('blocked');
+      mini.document.head.innerHTML = '';
+    }
+  } catch (e) {
+    mini = null;
+    alert('Could not open the mini timer. Use Chrome or Edge for an always-on-top mini window, or allow pop-ups for this page.');
+    return;
+  }
+  const d = mini.document;
+  d.title = 'Focus timer';
+  const st = d.createElement('style'); st.textContent = MINI_CSS; d.head.appendChild(st);
+  d.body.innerHTML = MINI_HTML;
+  d.getElementById('mPause').onclick = () => $('pauseBtn').click();
+  d.getElementById('mStart').onclick = () => $('startBtn').click();
+  d.getElementById('mOpen').onclick = () => { window.focus(); closeMini(); };
+  mini.addEventListener('pagehide', () => { clearInterval(miniSync); mini = null; $('miniBtn').textContent = 'Mini timer ↘'; });
+  $('miniBtn').textContent = 'Close mini timer';
+  syncMini(); miniSync = setInterval(syncMini, 250);
+}
+function closeMini() { if (mini) mini.close(); clearInterval(miniSync); mini = null; $('miniBtn').textContent = 'Mini timer ↘'; }
+function syncMini() {
+  if (!mini || mini.closed) { closeMini(); return; }
+  const d = mini.document, g = id => d.getElementById(id);
+  if (!g('ck')) return;
+  const rating = $('rateModal').classList.contains('open');
+  const task = $('task').value.trim();
+  g('ph').textContent = rating ? 'Session done ✓' : $('phase').textContent + (task && state.phase === 'focus' ? ' · ' + task : '');
+  g('ph').className = 'ph ' + (rating ? 'break' : $('phase').className.replace('phase', '').trim());
+  g('ck').textContent = rating ? '✓' : $('clock').textContent;
+  g('pg').className = 'pg' + ($('progress').classList.contains('break') ? ' break' : '');
+  g('pg').firstElementChild.style.width = $('progress').firstElementChild.style.width;
+  const pause = g('mPause'), start = g('mStart'), open = g('mOpen');
+  pause.style.display = $('pauseBtn').disabled || rating ? 'none' : '';
+  pause.textContent = $('pauseBtn').textContent;
+  start.style.display = $('startBtn').disabled || rating ? 'none' : '';
+  start.textContent = $('startBtn').textContent.replace(' focus', '');
+  open.textContent = rating ? 'Rate session' : 'Open app';
+  open.className = rating ? 'p' : '';
+}
 $('pauseBtn').onclick = togglePause;
 $('stopBtn').onclick = () => { if (state.phase === 'focus') endFocus(focusElapsed()); };
 $('skipBtn').onclick = () => { clearInterval(tick); state.running = false; state.phase = 'idle'; $('timerMethod').disabled = $('technique').disabled = false; resetDisplay(); };
@@ -488,8 +569,9 @@ function renderStats() {
 }
 
 /* ---------- Settings ---------- */
-function loadSettingsForm() { ['cFocus', 'cBreak', 'dailyGoal', 'sound', 'autoBreak'].forEach(k => $(k).value = db.settings[k]); }
-$('saveSettings').onclick = () => { ['cFocus', 'cBreak', 'dailyGoal', 'sound', 'autoBreak'].forEach(k => db.settings[k] = +$(k).value || defaults.settings[k]); save(); if (state.phase === 'idle') resetDisplay(); $('saveSettings').textContent = 'Saved ✓'; setTimeout(() => $('saveSettings').textContent = 'Save', 1200); };
+const SETTING_KEYS = ['cFocus', 'cBreak', 'dailyGoal', 'sound', 'autoBreak', 'autoMini'];
+function loadSettingsForm() { SETTING_KEYS.forEach(k => $(k).value = db.settings[k]); }
+$('saveSettings').onclick = () => { SETTING_KEYS.forEach(k => { const v = parseInt($(k).value, 10); db.settings[k] = isNaN(v) ? defaults.settings[k] : v; }); save(); if (state.phase === 'idle') resetDisplay(); $('saveSettings').textContent = 'Saved ✓'; setTimeout(() => $('saveSettings').textContent = 'Save', 1200); };
 $('exportBtn').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' })); a.download = 'focus-study-backup-' + dayKey(Date.now()) + '.json'; a.click(); };
 $('importFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!Array.isArray(d.log)) throw 0; db = { ...defaults, ...d, settings: { ...defaults.settings, ...d.settings } }; save(); loadSettingsForm(); renderReco(); alert('Imported ' + db.log.length + ' sessions.'); } catch { alert('That file doesn\'t look like a Focus Study backup.'); } }); };
 $('clearBtn').onclick = () => { if (confirm('Delete all sessions and settings? This can\'t be undone.')) { db = structuredClone(defaults); save(); loadSettingsForm(); renderReco(); resetDisplay(); } };
